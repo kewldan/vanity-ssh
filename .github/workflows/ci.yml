@@ -27,7 +27,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Toolchain
-        run: swift --version
+        id: toolchain
+        run: |
+          swift --version
+          echo "id=$(swift --version 2>&1 | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+      # The build directory is only reused with the compiler that produced it:
+      # a runner image update brings a new Swift, and modules built by the old
+      # one would not load.
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.resolved') }}-${{ hashFiles('Sources/**', 'Tests/**') }}
+          restore-keys: spm-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.resolved') }}-
       - name: Build
         run: swift build -c release
       # GPU tests run when the runner exposes a Metal device and are skipped
